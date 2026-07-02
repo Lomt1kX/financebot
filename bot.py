@@ -1,12 +1,14 @@
 import asyncio
 import json
 import os
+import sys
 from datetime import datetime, timedelta, date
 from aiogram import Bot, Dispatcher, types, F
 from aiogram.filters import Command
 from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton
+from aiohttp import web
 
-API_TOKEN = os.getenv("BOT_TOKEN")  # Токен будем задавать через переменную окружения
+API_TOKEN = os.getenv("BOT_TOKEN")
 DEADLINE = date(2026, 9, 30)
 
 bot = Bot(token=API_TOKEN)
@@ -425,22 +427,23 @@ async def finish_pay_execute(msg: Message):
 async def back_to_main(msg: Message):
     await msg.answer("Главное меню", reply_markup=main_kb)
 
-async def main():
-    await dp.start_polling(bot)
-
-from aiohttp import web
-import threading
-
+# ---------- Веб-сервер для Render ----------
 async def health_check(request):
     return web.Response(text="OK")
 
-def run_web_server():
+async def run_web_server():
     app = web.Application()
     app.router.add_get("/", health_check)
-    web.run_app(app, port=8080)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", 8080)
+    await site.start()
+    print("Web server started on port 8080")
 
 async def main():
-    threading.Thread(target=run_web_server, daemon=True).start()
+    # Запускаем веб-сервер как asyncio-задачу (не в потоке!)
+    asyncio.create_task(run_web_server())
+    # Запускаем бота
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
